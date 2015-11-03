@@ -34,12 +34,85 @@ Commands preceded by {sanity test} are included to help users of this document c
 
 I use vi to edit text files and refer to its use here. If you're not familiar with vi and find it strange feel free to use a text editor of your choice. For example, many people find nano easier to use so you may substitute 'vi' for 'nano' whenever you see it. I will indicate when to create or edit a file by showing the command: "$ vi some_filename" and on the next line indicate whether to enter the text that follows or edit some existing part of a text file. The indentation used in these parts of the document is only there for clarity - it should not be entered when editing the text files.
 
-1. Add your local user to the sudo group:
-`$ su root`
-`$ adduser #localuser# sudo`
+1. Add your local user to the sudo group:  
+  `$ su root`  
+  `$ adduser #localuser# sudo`
 
   Now log out of your system and back in again. This makes the previous command take effect.
 
-  {sanity test}
-  `$ id | grep sudo`
+  {sanity test}  
+  `$ id | grep sudo`  
   expected result: a long line of text starting with uid followed by various numbers and parenthesised words.
+1. Add extra package repository for Oracle's JDK:  
+  `$ sudo su root -c 'echo "deb http://ppa.launchpad.net/webupd8team/java/ubuntu vivid main" | tee /etc/apt/sources.list.d/webupd8team-java.list'`  
+  `$ sudo su root -c 'echo "deb-src http://ppa.launchpad.net/webupd8team/java/ubuntu vivid main" | tee -a /etc/apt/sources.list.d/webupd8team-java.list'`  
+  `$ sudo apt-key adv --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys EEA14886`  
+1. Bring your system up to date:  
+  `$ sudo apt-get update`  
+  `$ sudo apt-get upgrade`  
+  You will either be informed that there is nothing to update or that there are packages that can be updated. In the latter case, enter 'y' and press enter to install all software updates.
+1. Install required packages:  
+  `$ sudo apt-get install vim git postgresql-9.4-postgis-2.1 postgresql-server-dev-9.4 python2.7-dev python-pip oracle-java8-installer oracle-java8-set-default libfreetype6-dev graphviz`  
+  Enter 'y' and press enter to accept and install.  
+  Accept the Oracle T&Cs.
+
+  Now log out of your system and back in again. This will refresh your session to include the Java environment variables.
+
+  {sanity tests}  
+    `$ pip --version`  
+    expected result: (Exact version of pip may vary but it's important that it says python 2.x. Python 3 is unlikely to work.)  
+      pip 1.5.6 from /usr/lib/python2.7/dist-packages (python 2.7)  
+
+    `$ java -version`  
+    expected result: (Exact version of Java may vary but it's important that it's at least 1.8)  
+      java version "1.8.0_45"  
+      Java(TM) SE Runtime Environment (build 1.8.0_45-b14)  
+      Java HotSpot(TM) 64-Bit Server VM (build 25.45-b02, mixed mode)  
+    
+    `$ javac -version`  
+    expected result: (Exact version of Java Compiler may vary but it's important that it's at least 1.8)  
+      javac 1.8.0_45  
+      
+    `$ echo $JAVA_HOME`  
+    expected result: (This won't work if you didn't log out and back in again after step 4)  
+      /usr/lib/jvm/java-8-oracle  
+      
+    If that doesn't work then just add this line to .bashrc and log out and in again:  
+    `export JAVA_HOME=$(readlink -f /usr/bin/javac | sed "s:/bin/javac::")`
+1. Setting up Postgres and PostGIS: (NB: I'm using the word 'password' as the password for the Postgres user. Don't do this in a production environment!)  
+  `$ sudo su postgres`  
+  `$ psql`  
+  `=# CREATE ROLE curtin_lims_user LOGIN PASSWORD 'password';`  
+  `=# CREATE DATABASE curtin_lims WITH OWNER curtin_lims_user;`  
+  `=# \connect curtin_lims;`  
+  `=# CREATE EXTENSION postgis;`  
+  
+  {sanity test}  
+  `=# SELECT postgis_full_version();`  
+    expected result: some output including something similar to POSTGIS="2.1.4 r12966"
+    
+  `=# GRANT ALL PRIVILEGES ON DATABASE curtin_lims to curtin_lims_user;`  
+  `=# GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO curtin_lims_user;`  
+  `=# GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public to curtin_lims_user;`  
+  `=# \q`  
+  `$ exit`
+1. Install Gradle: (Gradle is a command line tool that downloads the LIMS's dependencies, builds the project, runs tests and a few other helpful things.)  
+  `$ wget https://services.gradle.org/distributions/gradle-2.5-bin.zip`  
+  `$ unzip gradle-2.5-bin.zip`  
+  `$ rm gradle-2.5-bin.zip`  
+  `$ sudo mkdir /opt/gradle`  
+  `$ sudo mv gradle-2.5 /opt/gradle`  
+  `$ sudo update-alternatives --install /usr/bin/gradle gradle /opt/gradle/gradle-2.5/bin/gradle 1`  
+  {sanity test}  
+  `$ gradle -v | grep Gradle`  
+  expected result:  
+  Gradle 2.5
+1. Install Tomcat:  
+  `$ wget http://apache.mirror.digitalpacific.com.au/tomcat/tomcat-8/v8.0.24/bin/apache-tomcat-8.0.24.tar.gz`  
+  `$ tar -xf apache-tomcat-8.0.24.tar.gz`  
+  `$ rm apache-tomcat-8.0.24.tar.gz`  
+  `$ sudo mkdir /opt/tomcat`  
+  `$ sudo mv apache-tomcat-8.0.24 /opt/tomcat
+
+
+
