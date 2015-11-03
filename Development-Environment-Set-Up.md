@@ -112,7 +112,123 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ tar -xf apache-tomcat-8.0.24.tar.gz`  
   `$ rm apache-tomcat-8.0.24.tar.gz`  
   `$ sudo mkdir /opt/tomcat`  
-  `$ sudo mv apache-tomcat-8.0.24 /opt/tomcat
+  `$ sudo mv apache-tomcat-8.0.24 /opt/tomcat`
+
+1. Install Eclipse:  
+  Download "Eclipse IDE for Java EE Developers" from http://www.eclipse.org/downloads/?osType=linux. You'll have to choose 32 or 64 bit depending on your processor's architecture. If you don't know what it is you can use this command to find out: `$ lscpu | grep Arch`
+  
+  I've ended up with the file: eclipse-jee-luna-SR2-linux-gtk-x86_64.tar.gz downloaded to my home directory. Change the file name in the following commands if yours is different.
+  
+  `$ tar -xf eclipse-jee-mars-R-linux-gtk-x86_64.tar.gz`  
+  `$ rm eclipse-jee-mars-R-linux-gtk-x86_64.tar.gz`  
+  `$ sudo mkdir /opt/eclipse`  
+  `$ sudo mv eclipse /opt/eclipse/eclipse-jee-mars-R`  
+  `$ sudo update-alternatives --install /usr/bin/eclipse eclipse /opt/eclipse/eclipse-jee-mars-R/eclipse 1`
+
+1. Enable your ssh-agent and load up your ssh key:  
+  $ eval $(ssh-agent -s) && ssh-add
+  
+  {sanity test}  
+  `$ ssh-add -l`  
+  expected result: (the ffs will just be a particular hex code)  
+  4096 ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff:ff /home/#localuser#/.ssh/id_rsa (RSA)
+
+1. Checkout the source code.  
+  `$ mkdir -p ~/Projects/lims-scripts`  
+  `$ cd ~/Projects`  
+  `$ git clone ssh://git@github.com:jdlcentre/lims.git`  
+  `$ git clone ssh://git@github.com:jdlcentre/lims.processor.tima.git > lims-scripts/mindif_import`  
+  `$ git clone ssh://git@github.com:jdlcentre/lims.processor.leap.git > lims-scripts/mindif_import`  
+  `$ echo 'postgres://curtin_lims_user:password@localhost/curtin_lims' > lims-scripts/mindif_import/db_string.txt`  
+  `$ echo 'postgres://curtin_lims_user:password@localhost/curtin_lims' > lims/helpers/db_string.txt`
+
+1. Populate the database with initial and test data:  
+  `$ install -m 0600 /dev/null ~/.pgpass`  
+  `$ echo 'localhost:5432:*:curtin_lims_user:password' > ~/.pgpass`  
+  `$ cd ~/Projects/lims/src/main/resources`  
+  `$ ./rebuild_db.sh`
+
+1. Create some folders for the LIMS to to use and add some symlinks:  
+  `$ sudo mkdir -p /home/curtin_lims/{staging,redbox-lims-alerts,ddfe}`  
+  `$ sudo install -m 0600 /dev/null /home/curtin_lims/config.properties`  
+  `$ sudo chown -R $(whoami):$(whoami) /home/curtin_lims`  
+  `$ sudo ln -s /home/$(whoami)/Projects/lims-scripts /home/curtin_lims/scripts`  
+  `$ sudo ln -s /home/curtin_lims/ddfe /home/$(whoami)/Projects/lims-scripts/mindif_import/ddfe`
+
+1. Install some Python modules for the mindif_import script to use:  
+  `$ sudo pip install pillow`  
+  If it says it's already installed upgrade it so we can ensure it's been built with the right support libraries available: zlib and freetype  
+  `$ sudo pip install --upgrade pillow`
+
+  `$ sudo pip install postgres numpy SESAR-Web-Services-Library`
+
+1. Build the project: (this may take a little while as Gradle downloads all the dependencies)  
+  `$ cd Projects/lims`  
+  `$ gradle organizeImports clean build cleanEclipse eclipse`  
+  There will be a lot of text output by this command. We're hoping to see "BUILD SUCCESSFUL" at the end. If it says it fails you can scroll up and try to see what went wrong.
+
+  You probably get a message saying that the build will run faster with the Gradle Daemon enabled. To do this just run this command:  
+  `$ echo "org.gradle.daemon=true" >> ~/.gradle/gradle.properties`
+
+1. Open the project in Eclipse:
+    1. Open up Eclipse by clicking its icon. I prefer to use one workspace per project so I would change the Workspace path to: /home/#localuser#/workspaces/lims but it's up to you.
+
+    1. Click "File" -> "Import" -> "General" -> "Existing Projects into Workspace" -> "Next".  
+    Set the root directory to the location of the lims folder that you cloned from git. If you've followed along it should be /home/#localuser#/Project/lims. Then click "Finish".
+
+    1. Click "Window" -> "Preferences".  
+    Type in 'formatter' in the little search bar.  
+    Click on the "Formatter" button under Java/Code Style and then click "Import".  
+    Under the folder lims/config/eclipse_formatters there is a file called lims.java.xml. Select it and press "OK" then "Apply".  
+    Now do the same for the "Formatter" button under JavaScript/Code Style, this time selecting lims.javascript.xml. Then press "OK" to close the window.
+
+        Click "Window" -> "Preferences".  
+        Type in 'dict' in the little search bar.  
+        Browse to the user-defined dictionary at lims/config/dictionary.txt
+
+    1. Navigate to and open "lims/src/main/webapp/WEB-INF/resources/config.properties".  
+    NB: Ctrl+Shift+R in Eclipse brings up an "Open Resource" window. You can do this and start typing "config.properties" to search for that particular file. It's quicker than burrowing into the folder hierarchy.
+
+        This file contains an example configuration (in the comments). Copy this example to the /home/curtin_lims/config.properties file you created. Uncomment it and adjust the values to suit your system.  
+
+    1. Click on the "Servers" tab in the bottom panel of Eclipse and click on the link to create a new server.  
+    Select "Apache" -> "Tomcat v8.0 Server" -> "Next".  
+    Set the installation directory to /opt/tomcat/apache-tomcat-8.0.24 then click "Next".  
+    Click "lims" -> "Add >" -> "Finish"  
+
+    1. Click "Run" -> "Run As" -> "Run on Server" -> "Finish".  
+    You should see a lot of text showing up in the "Console" tab which, if everything has worked properly will end in "INFO: Server startup in x ms"
+    
+        Open up a browser and navigate to http://localhost:8080/lims
+
+        You can login with the following credentials (This information, along with other test user credentials can be found in lims/src/main/resources/test-data.sql):  
+        Username: user  
+        Password: WxHZqb5OzmOh3PbT
+
+1. Access Tomcat from another computer: (This is handy if you are using a virtual machine because you'll be able to look at the website through your host computer's browser)  
+  `$ sudo iptables -A INPUT -p tcp --dport 8080 -j ACCEPT`
+
+1. Access Postgres from another computer:  
+  `$ sudo iptables -A INPUT -p tcp --dport 5432 -j ACCEPT`  
+  `$ sudo vi /etc/postgresql/9.4/main/pg_hba.conf`  
+  Add the line (replace the IP address, 134.7.58.84, with that of the machine you want to connect with):  
+  host all curtin_lims_user 134.7.58.84/32 md5
+
+  `$ sudo vi /etc/postgresql/9.4/main/postgresql.conf`  
+  Change the line (make sure you remove the # sign at the start of the line):  
+    #listen_addresses = 'localhost'  
+  to:  
+    listen_addresses = '*'  
+
+  `$ sudo service postgresql restart`
+
+  Now you should be able to connect from your host machine. pgAdmin is a reasonably good client which you get get from here: http://pgadmin.org/.
+
+
+
+
+
+
 
 
 
