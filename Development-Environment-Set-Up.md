@@ -1,7 +1,7 @@
 # Introduction
 This document describes step-by-step how to set up a development environment for Curtin's Laboratory Information Management System (LIMS) and its auxiliary components.
 
-It assumes the use of Debian 8.0 and discusses setup and configuration of the Eclipse IDE only. Other operating systems and IDEs may be used to suit individual preference but the set up steps will have to be modified to suit. You don't need prior knowledge of Linux or Debian to follow this guide successfully but I do not explain the commands' purposes in detail. If you're confused about what a command is doing you can type the word 'man' (for manual) followed by the command's name into the terminal window. E.g.: $ man tar
+It assumes the use of Debian 8.2 and discusses setup and configuration of the Eclipse IDE only. Other operating systems and IDEs may be used to suit individual preference but the set up steps will have to be modified to suit. You don't need prior knowledge of Linux or Debian to follow this guide successfully but I do not explain the commands' purposes in detail. If you're confused about what a command is doing you can type the word 'man' (for manual) followed by the command's name into the terminal window. E.g.: $ man tar
 
 Debian can be downloaded for free at http://www.debian.org/
 I use the freely-available VirtualBox virtualisation product from https://www.virtualbox.org/ to run Debian on Windows. This document doesn't discuss the setup of VirtualBox or installation of Debian.
@@ -22,7 +22,7 @@ This is the Open Geospatial Consortium's (OGC's) reference implementation of var
 ## DDFE:
 or data delivery front end. This is a data storage and delivery system that is managed by Curtin Information Technology Services. We use it to store our datasets and make them publicly accessible.
 # Setup
-I'm assuming we're starting from a fresh install of Debian 8.0 (at the time of writing 8.2 is the latest version which will be fine too) with only the default packages installed.
+I'm assuming we're starting from a fresh install of Debian 8.2 (this is current at the time of writing but later versions should be fine too) with only the default packages installed.
 
 When you installed Debian you would have chosen a root password, a local user account and a local user password. I will refer to these throughout the document as #rootpw#, #localuser# and #localpw# respectively. Please replace these words, including the # signs with values applicable to your system.
 
@@ -36,9 +36,9 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
 
 1. Add your local user to the sudo group:  
   `$ su root`  
-  `$ adduser #localuser# sudo`
-
-  Now log out of your system and back in again. This makes the previous command take effect.
+  `$ adduser #localuser# sudo`  
+  `$ exit`  
+  `$ exec su -l $USER`
 
   {sanity test}  
   `$ id | grep sudo`  
@@ -52,11 +52,11 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ sudo apt-get upgrade`  
   You will either be informed that there is nothing to update or that there are packages that can be updated. In the latter case, enter 'y' and press enter to install all software updates.
 1. Install required packages:  
-  `$ sudo apt-get install vim git postgresql-9.4-postgis-2.1 postgresql-server-dev-9.4 python2.7-dev python-pip oracle-java8-installer oracle-java8-set-default libfreetype6-dev graphviz`  
+  `$ sudo apt-get install vim git postgresql-9.4-postgis-2.1 postgresql-server-dev-9.4 python2.7-dev python-pip oracle-java8-installer oracle-java8-set-default libfreetype6-dev graphviz libjpeg-dev`  
   Enter 'y' and press enter to accept and install.  
   Accept the Oracle T&Cs.
 
-  Now log out of your system and back in again. This will refresh your session to include the Java environment variables.
+  `$ source /etc/profile.d/jdk.sh`  
 
   {sanity tests}  
     `$ pip --version`  
@@ -65,20 +65,18 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
 
     `$ java -version`  
     expected result: (Exact version of Java may vary but it's important that it's at least 1.8)  
-      java version "1.8.0_45"  
-      Java(TM) SE Runtime Environment (build 1.8.0_45-b14)  
-      Java HotSpot(TM) 64-Bit Server VM (build 25.45-b02, mixed mode)  
-    
+      java version "1.8.0_66"  
+      Java(TM) SE Runtime Environment (build 1.8.0_66-b17)  
+      Java HotSpot(TM) 64-Bit Server VM (build 25.66-b17, mixed mode)  
+
     `$ javac -version`  
     expected result: (Exact version of Java Compiler may vary but it's important that it's at least 1.8)  
-      javac 1.8.0_45  
-      
+      javac 1.8.0_66  
+    
     `$ echo $JAVA_HOME`  
-    expected result: (This won't work if you didn't log out and back in again after step 4)  
+    expected result:
       /usr/lib/jvm/java-8-oracle  
       
-    If that doesn't work then just add this line to .bashrc and log out and in again:  
-    `export JAVA_HOME=$(readlink -f /usr/bin/javac | sed "s:/bin/javac::")`
 1. Setting up Postgres and PostGIS: (NB: I'm using the word 'password' as the password for the Postgres user. Don't do this in a production environment!)  
   `$ sudo su postgres`  
   `$ psql`  
@@ -97,33 +95,33 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `=# \q`  
   `$ exit`
 1. Install Gradle: (Gradle is a command line tool that downloads the LIMS's dependencies, builds the project, runs tests and a few other helpful things.)  
-  `$ wget https://services.gradle.org/distributions/gradle-2.5-bin.zip`  
-  `$ unzip gradle-2.5-bin.zip`  
-  `$ rm gradle-2.5-bin.zip`  
+  `$ wget https://services.gradle.org/distributions/gradle-2.8-bin.zip`  
+  `$ unzip gradle-2.8-bin.zip`  
+  `$ rm gradle-2.8-bin.zip`  
   `$ sudo mkdir /opt/gradle`  
-  `$ sudo mv gradle-2.5 /opt/gradle`  
-  `$ sudo update-alternatives --install /usr/bin/gradle gradle /opt/gradle/gradle-2.5/bin/gradle 1`  
+  `$ sudo mv gradle-2.8 /opt/gradle`  
+  `$ sudo update-alternatives --install /usr/bin/gradle gradle /opt/gradle/gradle-2.8/bin/gradle 1`  
   {sanity test}  
   `$ gradle -v | grep Gradle`  
   expected result:  
-  Gradle 2.5
+  Gradle 2.8
 1. Install Tomcat:  
-  `$ wget http://apache.mirror.digitalpacific.com.au/tomcat/tomcat-8/v8.0.24/bin/apache-tomcat-8.0.24.tar.gz`  
-  `$ tar -xf apache-tomcat-8.0.24.tar.gz`  
-  `$ rm apache-tomcat-8.0.24.tar.gz`  
+  `$ wget http://apache.mirror.digitalpacific.com.au/tomcat/tomcat-8/v8.0.28/bin/apache-tomcat-8.0.28.tar.gz`  
+  `$ tar -xf apache-tomcat-8.0.28.tar.gz`  
+  `$ rm apache-tomcat-8.0.28.tar.gz`  
   `$ sudo mkdir /opt/tomcat`  
-  `$ sudo mv apache-tomcat-8.0.24 /opt/tomcat`
+  `$ sudo mv apache-tomcat-8.0.28 /opt/tomcat`
 
 1. Install Eclipse:  
   Download "Eclipse IDE for Java EE Developers" from http://www.eclipse.org/downloads/?osType=linux. You'll have to choose 32 or 64 bit depending on your processor's architecture. If you don't know what it is you can use this command to find out: `$ lscpu | grep Arch`
   
-  I've ended up with the file: eclipse-jee-luna-SR2-linux-gtk-x86_64.tar.gz downloaded to my home directory. Change the file name in the following commands if yours is different.
+  I've ended up with the file: eclipse-jee-mars-1-linux-gtk-x86_64.tar.gz downloaded to my home directory. Change the file name in the following commands if yours is different.
   
-  `$ tar -xf eclipse-jee-mars-R-linux-gtk-x86_64.tar.gz`  
-  `$ rm eclipse-jee-mars-R-linux-gtk-x86_64.tar.gz`  
+  `$ tar -xf eclipse-jee-mars-1-linux-gtk-x86_64.tar.gz`  
+  `$ rm eclipse-jee-mars-1-linux-gtk-x86_64.tar.gz`  
   `$ sudo mkdir /opt/eclipse`  
-  `$ sudo mv eclipse /opt/eclipse/eclipse-jee-mars-R`  
-  `$ sudo update-alternatives --install /usr/bin/eclipse eclipse /opt/eclipse/eclipse-jee-mars-R/eclipse 1`
+  `$ sudo mv eclipse /opt/eclipse/eclipse-jee-mars-1`  
+  `$ sudo update-alternatives --install /usr/bin/eclipse eclipse /opt/eclipse/eclipse-jee-mars-1/eclipse 1`
 
 1. Enable your ssh-agent and load up your ssh key:  
   $ eval $(ssh-agent -s) && ssh-add
@@ -136,9 +134,9 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
 1. Checkout the source code.  
   `$ mkdir -p ~/Projects/lims-scripts`  
   `$ cd ~/Projects`  
-  `$ git clone ssh://git@github.com:jdlcentre/lims.git`  
-  `$ git clone ssh://git@github.com:jdlcentre/lims.processor.tima.git > lims-scripts/mindif_import`  
-  `$ git clone ssh://git@github.com:jdlcentre/lims.processor.leap.git > lims-scripts/mindif_import`  
+  `$ git clone git@github.com:jdlcentre/lims.git`  
+  `$ git clone git@github.com:jdlcentre/lims.processor.tima.git lims-scripts/mindif_import`  
+  `$ git clone git@github.com:jdlcentre/lims.processor.leap.git lims-scripts/leap_import`  
   `$ echo 'postgres://curtin_lims_user:password@localhost/curtin_lims' > lims-scripts/mindif_import/db_string.txt`  
   `$ echo 'postgres://curtin_lims_user:password@localhost/curtin_lims' > lims/helpers/db_string.txt`
 
@@ -156,8 +154,9 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ sudo ln -s /home/curtin_lims/ddfe /home/$(whoami)/Projects/lims-scripts/mindif_import/ddfe`
 
 1. Install some Python modules for the mindif_import script to use:  
+  `$ sudo pip install --upgrade pip  
   `$ sudo pip install pillow`  
-  If it says it's already installed upgrade it so we can ensure it's been built with the right support libraries available: zlib and freetype  
+  If it says it's already installed upgrade it so we can ensure it's been built with the right support libraries available: zlib, freetype and libjpeg-dev  
   `$ sudo pip install --upgrade pillow`
 
   `$ sudo pip install postgres numpy SESAR-Web-Services-Library`
@@ -167,14 +166,14 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ gradle organizeImports clean build cleanEclipse eclipse`  
   There will be a lot of text output by this command. We're hoping to see "BUILD SUCCESSFUL" at the end. If it says it fails you can scroll up and try to see what went wrong.
 
-  You probably get a message saying that the build will run faster with the Gradle Daemon enabled. To do this just run this command:  
+  You probably get a message saying that the build will run faster with the Gradle Daemon enabled. To do this run this command:  
   `$ echo "org.gradle.daemon=true" >> ~/.gradle/gradle.properties`
 
 1. Open the project in Eclipse:
     1. Open up Eclipse by clicking its icon. I prefer to use one workspace per project so I would change the Workspace path to: /home/#localuser#/workspaces/lims but it's up to you.
 
     1. Click "File" -> "Import" -> "General" -> "Existing Projects into Workspace" -> "Next".  
-    Set the root directory to the location of the lims folder that you cloned from git. If you've followed along it should be /home/#localuser#/Project/lims. Then click "Finish".
+    Set the root directory to the location of the lims folder that you cloned from git. If you've followed along it should be /home/#localuser#/Projects/lims. Then click "Finish".
 
     1. Click "Window" -> "Preferences".  
     Type in 'formatter' in the little search bar.  
@@ -193,7 +192,7 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
 
     1. Click on the "Servers" tab in the bottom panel of Eclipse and click on the link to create a new server.  
     Select "Apache" -> "Tomcat v8.0 Server" -> "Next".  
-    Set the installation directory to /opt/tomcat/apache-tomcat-8.0.24 then click "Next".  
+    Set the installation directory to /opt/tomcat/apache-tomcat-8.0.28 then click "Next".  
     Click "lims" -> "Add >" -> "Finish"  
 
     1. Click "Run" -> "Run As" -> "Run on Server" -> "Finish".  
@@ -223,12 +222,3 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ sudo service postgresql restart`
 
   Now you should be able to connect from your host machine. pgAdmin is a reasonably good client which you get get from here: http://pgadmin.org/.
-
-
-
-
-
-
-
-
-
