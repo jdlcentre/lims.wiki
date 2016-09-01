@@ -154,7 +154,7 @@ I use vi to edit text files and refer to its use here. If you're not familiar wi
   `$ sudo ln -s /home/curtin_lims/ddfe /home/$(whoami)/Projects/lims-scripts/mindif_import/ddfe`
 
 1. Install some Python modules for the mindif_import script to use:  
-  `$ sudo pip install --upgrade pip`
+  `$ sudo pip install --upgrade pip`  
   `$ sudo pip install pillow`  
   If it says it's already installed upgrade it so we can ensure it's been built with the right support libraries available: zlib, freetype and libjpeg-dev  
   `$ sudo pip install --upgrade pillow`
